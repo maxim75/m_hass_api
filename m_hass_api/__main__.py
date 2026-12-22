@@ -5,7 +5,7 @@ This file allows the package to be executed with:
     python -m m_hass_api
 """
 
-from m_hass_api.hass_api_client import main
+from m_hass_api.run import main
 
 if __name__ == "__main__":
     main()

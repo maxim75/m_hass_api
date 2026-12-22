@@ -9,6 +9,8 @@ This test suite covers:
 - Edge cases
 """
 
+from datetime import datetime, timezone
+
 import pytest
 from unittest.mock import Mock, patch, MagicMock
 import requests
@@ -299,3 +301,51 @@ class TestEdgeCases:
         client.get_data()
 
         assert mock_get.call_args[1]["verify"] is False
+
+
+class TestStateHistory:
+    """Tests for the get_state_history method."""
+
+    @pytest.mark.parametrize("get_attributes", [False, True])
+    def test_no_history(self, client, get_attributes):
+        """No history gives an empty DataFrame."""
+        with patch.object(client, "get_data", return_value=[]):
+            history = client.get_state_history(["a.b"], get_attributes=get_attributes)
+        assert history.empty
+
+    def test_single_entry(self, client):
+        """An entity with one history entry is returned."""
+        entry = {
+            "entity_id": "a.b",
+            "state": "1",
+            "attributes": {},
+            "last_changed": "2026-01-01T00:00:00+00:00",
+            "last_updated": "2026-01-01T00:00:00+00:00",
+        }
+        with patch.object(client, "get_data", return_value=[[entry]]):
+            history = client.get_state_history(["a.b"])
+        assert history["state"].tolist() == ["1"]
+
+    @patch.object(requests.Session, "get")
+    def test_time_range_is_sent(self, mock_get, client):
+        """start_time, end_time and the entities reach Home Assistant."""
+        mock_get.return_value.json.return_value = []
+        client.get_state_history(
+            ["a.b", "a.c"],
+            start_time=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            end_time=datetime(2026, 1, 2, tzinfo=timezone.utc),
+        )
+        assert mock_get.call_args.args[0].endswith(
+            "/api/history/period/2026-01-01T00:00:00+0000"
+        )
+        assert mock_get.call_args.kwargs["params"] == {
+            "filter_entity_id": "a.b,a.c",
+            "end_time": "2026-01-02T00:00:00+0000",
+        }
+
+    @patch.object(requests.Session, "get")
+    def test_end_time_is_optional(self, mock_get, client):
+        """Without end_time no limit is sent."""
+        mock_get.return_value.json.return_value = []
+        client.get_state_history(["a.b"])
+        assert mock_get.call_args.kwargs["params"] == {"filter_entity_id": "a.b"}
