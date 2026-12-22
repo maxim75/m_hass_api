@@ -88,32 +88,25 @@ publish-pypi:
   if: github.event_name == 'release' && github.event.action == 'published'
 
   steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Download build artifacts
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: dist
         path: dist/
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.11'
-
-    - name: Install twine
-      run: |
-        python -m pip install --upgrade pip
-        pip install twine
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v10.4.2
 
     - name: Publish to PyPI
       env:
         TWINE_USERNAME: __token__
         TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-      run: twine upload dist/*
+      run: uvx twine upload dist/*
 
     - name: Create GitHub Release
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v3
       with:
         generate_release_notes: true
         files: |
@@ -176,7 +169,9 @@ gh release create v1.0.0 --generate-notes
 
 5. **Test from TestPyPI**:
    ```bash
-   pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple m-hass-api
+   # In a fresh environment
+   uv pip install -r requirements.txt
+   uv pip install --default-index https://test.pypi.org/simple/ --no-deps m-hass-api
    ```
 
 ### Production Workflow
@@ -208,7 +203,7 @@ gh release create v1.0.0 --generate-notes
 
 4. **Verify on PyPI**:
    ```bash
-   pip install m-hass-api
+   uv pip install m-hass-api
    python -c "from m_hass_api import HassApiClient, HassStateMonitor; print('Success!')"
    ```
 
@@ -292,7 +287,7 @@ version="0.4.0"  # MAJOR.MINOR.PATCH
 
 Runs on matrix:
 - **OS**: Ubuntu, macOS, Windows
-- **Python**: 3.8, 3.9, 3.10, 3.11, 3.12
+- **Python**: 3.11, 3.12, 3.13, 3.14
 
 Executes:
 1. Install dependencies
@@ -378,7 +373,7 @@ gh run view  # View specific run details
 Regularly update `setup.py` dependencies:
 
 ```bash
-pip list --outdated
+uv pip list --outdated
 # Update versions in setup.py
 git add setup.py
 git commit -m "chore: update dependencies"
@@ -400,7 +395,7 @@ git commit -m "chore: update dependencies"
        contents: write  # For creating GitHub releases
    ```
 3. Ensure permissions are set at the job level
-4. This is a common issue with the `softprops/action-gh-release@v1` action
+4. This is a common issue with the `softprops/action-gh-release@v3` action
 
 ### Issue: "Permission denied" when publishing
 

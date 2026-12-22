@@ -1,18 +1,14 @@
 # Core dependencies
-requests>=2.25.0
+requests>=2.34.2
+websocket-client>=1.9.2
+python-dotenv>=1.2.4
+pandas>=3.1.2
 
 # Development dependencies
-pytest>=7.0.0
-pytest-cov>=3.0.0
+pytest>=9.2.0
+pytest-cov>=7.1.0
 
 # Code quality
-black>=21.0.0
-flake8>=4.0.0
-
-# Build and deployment
-build>=0.8.0
-twine>=3.0.0
-
-pandas>=2.1.0
-dotenv>=0.0.5
-websocket-client>=1.2.0
+black>=26.12.0
+flake8>=7.5.0
+mypy>=2.5.0

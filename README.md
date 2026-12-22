@@ -22,28 +22,30 @@ m-hass-api/
 
 ### From Source (Development)
 
+This project uses [uv](https://docs.astral.sh/uv/getting-started/installation/) to manage environments and packages.
+
 ```bash
 # Clone the repository
 git clone <repository-url>
 cd m-hass-api
 
 # Create a virtual environment
-python -m venv venv
+uv venv
 
 # Activate the virtual environment
 # On macOS/Linux:
-source venv/bin/activate
+source .venv/bin/activate
 # On Windows:
-# venv\Scripts\activate
+# .venv\Scripts\activate
 
 # Install the package in development mode
-pip install -e .
+uv pip install -e .
 ```
 
 ### From PyPI (Production)
 
 ```bash
-pip install m-hass-api
+uv pip install m-hass-api
 ```
 
 ## Usage
@@ -361,11 +363,18 @@ monitor = HassStateMonitor(
 
 ```bash
 # Activate your virtual environment first
-source venv/bin/activate  # On macOS/Linux
-# venv\Scripts\activate  # On Windows
+source .venv/bin/activate  # On macOS/Linux
+# .venv\Scripts\activate  # On Windows
 
-# Run the sample
-python -m m_hass_api.hass_api_client
+# Set your Home Assistant details (or put them in a .env file)
+export HA_HOSTNAME=http://homeassistant.local:8123
+export HA_TOKEN=your-long-lived-access-token
+
+# Show sun.sun and watch it for a minute
+m-hass-api  # or: python -m m_hass_api
+
+# Choose entities, their types, the timezone and how long to watch
+m-hass-api sun.sun sensor.temperature=numeric --tz Europe/London --duration 120
 ```
 
 ## Testing
@@ -374,10 +383,10 @@ python -m m_hass_api.hass_api_client
 
 ```bash
 # Activate your virtual environment
-source venv/bin/activate  # On macOS/Linux
+source .venv/bin/activate  # On macOS/Linux
 
 # Install test dependencies
-pip install -r requirements.txt
+uv pip install -r requirements.txt
 
 # Run all tests
 pytest tests/
@@ -421,10 +430,10 @@ pytest tests/ -v -s
 
 ```bash
 # Install development dependencies
-pip install -r requirements.txt
+uv pip install -r requirements.txt
 
 # Install package in editable mode
-pip install -e .
+uv pip install -e .
 ```
 
 ### Code Quality
@@ -448,7 +457,7 @@ This project uses GitHub Actions for automated testing and deployment to PyPI.
 
 The `.github/workflows/ci.yml` workflow provides:
 
-- **Automated Testing**: Runs tests on multiple OS (Ubuntu, macOS, Windows) and Python versions (3.8-3.12)
+- **Automated Testing**: Runs tests on multiple OS (Ubuntu, macOS, Windows) and Python versions (3.11-3.14)
 - **Code Quality**: Automatic linting (flake8) and type checking (mypy)
 - **Automated Building**: Builds Python packages on every push
 - **Automated Publishing**: Deploys to TestPyPI and PyPI based on triggers
@@ -482,11 +491,8 @@ For detailed setup instructions, see [DEPLOYMENT.md](DEPLOYMENT.md).
 ### Building the Package
 
 ```bash
-# Install build tools
-pip install build twine
-
 # Build the package
-python -m build
+uv build
 
 # This will create:
 # - dist/m_hass_api-0.1.0.tar.gz (source distribution)
@@ -497,11 +503,11 @@ python -m build
 
 ```bash
 # Upload to TestPyPI
-pip install twine
-twine upload --repository testpypi dist/*
+uvx twine upload --repository testpypi dist/*
 
-# Install from TestPyPI
-pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple m-hass-api
+# In a fresh environment, install dependencies from PyPI, then the package from TestPyPI
+uv pip install -r requirements.txt
+uv pip install --default-index https://test.pypi.org/simple/ --no-deps m-hass-api
 ```
 
 ### Publishing to PyPI
@@ -513,7 +519,7 @@ pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://
 
 ```bash
 # Upload to PyPI
-twine upload dist/*
+uvx twine upload dist/*
 
 # Your package will be available at:
 # https://pypi.org/project/m-hass-api/
@@ -552,15 +558,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up Python
-        uses: actions/setup-python@v4
+      - uses: actions/checkout@v7
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version: '3.9'
+          python-version: '3.11'
+          activate-environment: true
       - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install -e .
+        run: uv pip install -r requirements.txt -e .
       - name: Run tests
         run: pytest tests/ --cov=m_hass_api
 
@@ -569,20 +574,18 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up Python
-        uses: actions/setup-python@v4
+      - uses: actions/checkout@v7
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version: '3.9'
-      - name: Install build dependencies
-        run: pip install build twine
+          python-version: '3.11'
       - name: Build package
-        run: python -m build
+        run: uv build
       - name: Publish to PyPI
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-        run: twine upload dist/*
+        run: uvx twine upload dist/*
 ```
 
 ## Troubleshooting
@@ -592,20 +595,20 @@ jobs:
 **Import Error:**
 ```bash
 # Make sure you've installed the package
-pip install -e .
+uv pip install -e .
 ```
 
 **Tests Failing:**
 ```bash
 # Ensure all dependencies are installed
-pip install -r requirements.txt
+uv pip install -r requirements.txt
 ```
 
 **Build Failing:**
 ```bash
 # Clean and rebuild
 rm -rf build/ dist/ *.egg-info
-python -m build
+uv build
 ```
 
 ## Contributing

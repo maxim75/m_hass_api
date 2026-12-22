@@ -10,7 +10,6 @@ from typing import Any, Dict, Optional, Union
 import requests
 import pandas as pd
 from zoneinfo import ZoneInfo
-from urllib.parse import urlencode
 from datetime import datetime, timezone, timedelta
 
 
@@ -186,18 +185,17 @@ class HassApiClient:
             end_time_str = end_time.strftime("%Y-%m-%dT%H:%M:%S%z")
             query_params["end_time"] = end_time_str
 
-        encoded_params = urlencode(query_params)
-        # url = f"{self.hostname}/api/history/period/{start_time_str}?{encoded_params}"
-        # print(url)
         response = self.get_data(
             f"/api/history/period/{start_time_str}",
-            filter_entity_id=",".join(entity_ids),
+            **query_params,
         )
 
         dfs = []
         for part in response:
-            print(part[1])
             dfs.append(pd.DataFrame(part))
+
+        if not dfs:
+            return pd.DataFrame()
 
         history_df = pd.concat(dfs, ignore_index=True)
         history_df["last_updated"] = pd.to_datetime(
