@@ -440,7 +440,7 @@ This project uses GitHub Actions for automated testing and deployment to PyPI.
 
 The `.github/workflows/ci.yml` workflow provides:
 
-- **Automated Testing**: Runs tests on multiple OS (Ubuntu, macOS, Windows) and Python versions (3.11-3.14)
+- **Automated Testing**: Runs tests on multiple OS (Ubuntu, macOS, Windows) and Python versions (3.11-3.15)
 - **Code Quality**: Automatic linting (flake8) and type checking (mypy)
 - **Automated Building**: Builds Python packages on every push
 - **Automated Publishing**: Deploys to TestPyPI and PyPI based on triggers

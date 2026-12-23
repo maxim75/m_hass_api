@@ -287,7 +287,7 @@ __version__ = "0.4.0"  # MAJOR.MINOR.PATCH
 
 Runs on matrix:
 - **OS**: Ubuntu, macOS, Windows
-- **Python**: 3.11, 3.12, 3.13, 3.14
+- **Python**: 3.11, 3.12, 3.13, 3.14, 3.15
 
 Executes:
 1. Install dependencies
