@@ -44,6 +44,7 @@ Documentation = "https://github.com/maxim75/m-hass-api/blob/main/README.md"
 
 [project.scripts]
 m-hass-api = "m_hass_api.run:main"
+m-hass-api-mcp = "m_hass_api.mcp_server:main"
 
 [dependency-groups]
 dev = [
