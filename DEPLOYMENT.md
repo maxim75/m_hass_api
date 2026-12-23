@@ -170,7 +170,7 @@ gh release create v1.0.0 --generate-notes
 5. **Test from TestPyPI**:
    ```bash
    # In a fresh environment
-   uv pip install -r requirements.txt
+   uv pip install -r pyproject.toml
    uv pip install --default-index https://test.pypi.org/simple/ --no-deps m-hass-api
    ```
 
@@ -235,7 +235,7 @@ gh release create v1.0.0 --generate-notes
 #### Build Fails
 - **Check**: Build job logs in Actions
 - **Common causes**:
-  - Missing dependencies in `setup.py`
+  - Missing dependencies in `pyproject.toml`
   - Syntax errors in code
   - Missing files in package
 
@@ -245,7 +245,7 @@ gh release create v1.0.0 --generate-notes
   - Missing PyPI API token or trusted publishing setup
   - Version already exists on PyPI
   - Package name conflict
-  - Invalid metadata in `setup.py`
+  - Invalid metadata in `pyproject.toml`
 
 ---
 
@@ -253,11 +253,11 @@ gh release create v1.0.0 --generate-notes
 
 ### Semantic Versioning
 
-Update `setup.py` version following [semver](https://semver.org/):
+Update the version in `m_hass_api/__init__.py` following [semver](https://semver.org/):
 
 ```python
-# setup.py
-version="0.4.0"  # MAJOR.MINOR.PATCH
+# m_hass_api/__init__.py
+__version__ = "0.4.0"  # MAJOR.MINOR.PATCH
 ```
 
 - **MAJOR** (e.g., 0.4.0 → 1.0.0): Breaking changes
@@ -266,11 +266,11 @@ version="0.4.0"  # MAJOR.MINOR.PATCH
 
 ### Create a Release
 
-1. **Update version** in `setup.py`
+1. **Update version** in `m_hass_api/__init__.py`
 2. **Update CHANGELOG** (if you have one)
 3. **Commit and push**:
    ```bash
-   git add setup.py
+   git add m_hass_api/__init__.py
    git commit -m "Bump version to 0.5.0"
    git push origin main
    ```
@@ -341,10 +341,10 @@ Never reuse a version number. Always increment:
 
 ```python
 # ❌ BAD - Don't reuse versions
-version="0.4.0"  # Already deployed
+__version__ = "0.4.0"  # Already deployed
 
 # ✅ GOOD - Always increment
-version="0.4.1"  # Patch version
+__version__ = "0.4.1"  # Patch version
 ```
 
 ### 3. Write Clear Commit Messages
@@ -370,12 +370,12 @@ gh run view  # View specific run details
 
 ### 5. Keep Dependencies Updated
 
-Regularly update `setup.py` dependencies:
+Regularly update dependencies:
 
 ```bash
-uv pip list --outdated
-# Update versions in setup.py
-git add setup.py
+uv lock --upgrade
+# Raise minimum versions in pyproject.toml if needed, then run uv lock again
+git add pyproject.toml uv.lock
 git commit -m "chore: update dependencies"
 ```
 
@@ -414,7 +414,7 @@ git commit -m "chore: update dependencies"
 ### Issue: "Version already exists"
 
 **Solution**:
-1. Increment version in `setup.py`
+1. Increment version in `m_hass_api/__init__.py`
 2. Delete existing tag if needed:
    ```bash
    git tag -d v0.4.0
@@ -426,7 +426,7 @@ git commit -m "chore: update dependencies"
 
 **Solution**:
 1. Check Python version differences
-2. Ensure all dependencies are in `requirements.txt`
+2. Ensure all dependencies are in `pyproject.toml`
 3. Check for platform-specific issues (Windows/macOS)
 
 ---
