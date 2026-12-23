@@ -64,7 +64,12 @@ hourly: long-term statistics per hour, at most 366 days per query, kept for year
   entity_id, time (start of the hour), min, max, mean, used (increase, for meters)
 
 For meters always use SUM(used), never MAX(value) - MIN(value), because meters reset.
-Prefer history for exact times; with hourly you only know the hour. Read `warnings`.
+Prefer history for exact times; with hourly you only know the hour. The current hour is
+not in hourly yet. Always read `warnings`.
+For averages use AVG(mean) FROM hourly: AVG(value) FROM history is wrong, because it counts
+every change equally, however long it lasted.
+To count events, compare with the previous state: the first row in history can be the state
+that was already in force at start.
 
 Highest value and when:
   SELECT MAX(value), arg_max(time, value) FROM history WHERE entity_id = 'sensor.outdoor_temp'
@@ -74,6 +79,12 @@ Water used on a day:
 Highest value per day, further back:
   SELECT CAST(time AS DATE) AS day, MAX(max) FROM hourly
     WHERE entity_id = 'sensor.outdoor_temp' GROUP BY day ORDER BY day
+Average on a day:
+  SELECT AVG(mean) FROM hourly WHERE entity_id = 'sensor.outdoor_temp'
+    AND CAST(time AS DATE) = '2026-12-23'
+How often a door was opened:
+  SELECT COUNT(*) FROM (SELECT state, LAG(state) OVER (ORDER BY time) AS before
+    FROM history WHERE entity_id = 'binary_sensor.door') WHERE state = 'on' AND before <> 'on'
 Current attribute:
   SELECT attributes->>'latitude' FROM entities WHERE entity_id = 'person.max'"""
 
@@ -245,14 +256,19 @@ class EntityService:
         if attributes:
             # Otherwise changes in attributes only, such as a position, are left out
             params["significant_changes_only"] = "0"
-        else:
+        elif not any(
+            # Needed to notice when these meters are reset
+            known[entity_id]["attributes"].get("state_class") == "total"
+            and known[entity_id]["attributes"].get("last_reset")
+            for entity_id in entity_ids
+        ):
             params["no_attributes"] = "1"
         history = client.get_data(f"/api/history/period/{utc_text(start)}", **params)
         state_classes = {
             entity_id: known[entity_id]["attributes"].get("state_class")
             for entity_id in entity_ids
         }
-        return history_rows(history, state_classes, start)
+        return history_rows(history, state_classes, start, attributes)
 
     @staticmethod
     def _parse_period(start: str, end: str, tz: ZoneInfo) -> Tuple[datetime, datetime]:
@@ -287,13 +303,17 @@ class EntityService:
             warnings.append(
                 "history and hourly are empty: give entities, start and end to fill them."
             )
-        if uses_past and period:
-            for entity_id in known:
-                if entity_id not in entity_ids and f"'{entity_id}'" in sql:
-                    warnings.append(
-                        f"{entity_id} is in the SQL but not in entities, "
-                        "so its past data was not loaded."
-                    )
+        for entity_id in dict.fromkeys(re.findall(r"'([a-z_]+\.[a-z0-9_]+)'", sql)):
+            if entity_id not in known:
+                warnings.append(
+                    f"{entity_id} is in the SQL but doesn't exist or isn't accessible. "
+                    "Use find_entities to get the exact entity ID."
+                )
+            elif uses_past and period and entity_id not in entity_ids:
+                warnings.append(
+                    f"{entity_id} is in the SQL but not in entities, "
+                    "so its past data was not loaded."
+                )
         if period and not self._fits_history(period):
             warnings.append(
                 f"history is empty because the period is over {MAX_HISTORY_DAYS} days. "
@@ -310,6 +330,13 @@ class EntityService:
             if not names:
                 warnings.append(f"No recorded data for {entity_id} in this period.")
                 continue
+            for name, other in (("history", "hourly"), ("hourly", "history")):
+                too_long = name == "history" and not self._fits_history(period)
+                if name not in names and mentions(sql, name) and not too_long:
+                    warnings.append(
+                        f"{name} has no data for {entity_id} in this period, "
+                        f"but {other} does."
+                    )
             if "history" not in names:
                 continue
             first = min(row[1] for row in tables["history"] if row[0] == entity_id)

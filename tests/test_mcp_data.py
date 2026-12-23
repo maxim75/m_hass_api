@@ -246,3 +246,22 @@ def test_match_empty_search_lists_all_up_to_limit():
 )
 def test_is_allowed(entity_id, patterns, allowed):
     assert is_allowed(entity_id, patterns) is allowed
+
+
+@pytest.mark.parametrize(
+    "values, resets, expected",
+    [
+        ([480, 0, 432], ["mon", "tue", "tue"], [None, 0, 432]),
+        ([480, 5], ["mon", "tue"], [None, 5]),
+        ([480, None, 5], ["mon", None, "tue"], [None, None, 5]),
+        ([10, 4], ["mon", "mon"], [None, -6]),
+        ([10, 4], ["mon", None], [None, -6]),  # losing the attribute isn't a reset
+    ],
+)
+def test_meter_use_with_last_reset(values, resets, expected):
+    assert meter_use(values, "total", resets) == expected
+
+
+def test_last_reset_does_not_matter_for_total_increasing():
+    """Home Assistant ignores it for this class too."""
+    assert meter_use([10, 12], "total_increasing", ["mon", "tue"]) == [None, 2]

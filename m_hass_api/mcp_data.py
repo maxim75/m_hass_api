@@ -52,16 +52,22 @@ def to_number(state: Optional[str]) -> Optional[float]:
 
 
 def meter_use(
-    values: List[Optional[float]], state_class: Optional[str]
+    values: List[Optional[float]],
+    state_class: Optional[str],
+    last_resets: Optional[List[Optional[str]]] = None,
 ) -> List[Optional[float]]:
     """Return the increase since the previous reading for meters.
 
-    A total_increasing meter that drops by more than 10% was reset, and its new
-    value counts as use. This is the rule Home Assistant's own statistics follow.
+    After a reset the new value counts as use. As in Home Assistant's own statistics,
+    a total_increasing meter was reset if it dropped by more than 10%, and a total
+    meter if its last_reset attribute changed.
     """
     used: List[Optional[float]] = []
     previous = None
-    for value in values:
+    previous_reset = None
+    for value, last_reset in zip(
+        values, last_resets or [None] * len(values), strict=True
+    ):
         if value is None or previous is None or state_class not in (
             "total",
             "total_increasing",
@@ -69,10 +75,17 @@ def meter_use(
             used.append(None)
         elif state_class == "total_increasing" and value < 0.9 * previous:
             used.append(value)
+        elif (
+            state_class == "total"
+            and last_reset is not None
+            and last_reset != previous_reset
+        ):
+            used.append(value)
         else:
             used.append(value - previous)
         if value is not None:
             previous = value
+            previous_reset = last_reset or previous_reset
     return used
 
 
@@ -114,6 +127,7 @@ def history_rows(
     history: List[List[Dict[str, Any]]],
     state_classes: Dict[str, Optional[str]],
     start: datetime,
+    keep_attributes: bool = True,
 ) -> List[Tuple]:
     """Build rows for the history table.
 
@@ -133,7 +147,8 @@ def history_rows(
             key=lambda item: item[0],
         )
         values = [to_number(c["state"]) for _, c in timed]
-        used = meter_use(values, state_classes.get(entity_id))
+        resets = [(c.get("attributes") or {}).get("last_reset") for _, c in timed]
+        used = meter_use(values, state_classes.get(entity_id), resets)
         for (time, c), value, use in zip(timed, values, used, strict=True):
             rows.append(
                 (
@@ -142,7 +157,7 @@ def history_rows(
                     c["state"],
                     value,
                     use,
-                    clean_attributes(c.get("attributes")),
+                    clean_attributes(c.get("attributes")) if keep_attributes else None,
                 )
             )
     return rows

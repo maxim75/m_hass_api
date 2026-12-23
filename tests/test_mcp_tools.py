@@ -12,6 +12,7 @@ import mcp  # noqa: E402
 
 from m_hass_api import mcp_tools  # noqa: E402
 from m_hass_api.hass_api_client import APIError, HassApiClient  # noqa: E402
+from m_hass_api.mcp_query import run_locked  # noqa: E402
 from m_hass_api.mcp_tools import EntityService, build_server  # noqa: E402
 
 pytestmark = pytest.mark.anyio
@@ -124,6 +125,8 @@ def ha(monkeypatch):
 
     monkeypatch.setattr(mcp_tools, "get_statistics", get_statistics)
     monkeypatch.setattr(mcp_tools, "current_time", lambda tz: NOW.astimezone(tz))
+    # Same query code, without starting a process per test
+    monkeypatch.setattr(mcp_tools, "run_query", run_locked)
     return fake
 
 
@@ -416,3 +419,84 @@ async def test_warns_when_history_starts_late_without_hourly(call):
     assert any(
         "only starts at 2026-12-23T00:00" in warning for warning in result["warnings"]
     )
+
+
+@pytest.mark.parametrize("dates", [("2026-12-23", "2026-12-24"), (None, None)])
+@pytest.mark.parametrize("entity_id", ["sensor.outdor_temp", "lock.front_door"])
+async def test_misspelled_or_hidden_entity_in_sql_warns(call, ha, dates, entity_id):
+    ha.states.append(state("lock.front_door", "locked"))
+    result = await query(
+        call,
+        f"SELECT COUNT(*) FROM entities WHERE entity_id = '{entity_id}'",
+        ["sensor.outdoor_temp"],
+        *dates,
+        patterns=["sensor.*"],
+    )
+    assert result["rows"] == [[0]]
+    assert result["warnings"] == [
+        f"{entity_id} is in the SQL but doesn't exist or isn't accessible. "
+        "Use find_entities to get the exact entity ID."
+    ]
+
+
+async def test_numbers_in_sql_are_not_entities(call):
+    result = await query(call, "SELECT '31.4', 'a.b c'", ["sensor.outdoor_temp"])
+    assert result["warnings"] == []
+
+
+async def test_empty_history_points_to_hourly(call, ha):
+    ha.history = {}
+    ha.statistics = {
+        "sensor.outdoor_temp": hours(datetime(2026, 12, 6, 13, tzinfo=timezone.utc), 24)
+    }
+    arguments = (["sensor.outdoor_temp"], "2026-12-07", "2026-12-08")
+    result = await query(call, "SELECT MAX(value) FROM history", *arguments)
+    assert result["warnings"] == [
+        "history has no data for sensor.outdoor_temp in this period, but hourly does."
+    ]
+    result = await query(call, "SELECT MAX(max) FROM hourly", *arguments)
+    assert result["warnings"] == []
+
+
+async def test_empty_hourly_points_to_history(call):
+    result = await query(call, "SELECT COUNT(*) FROM hourly", ["person.max"])
+    assert result["warnings"] == [
+        "hourly has no data for person.max in this period, but history does."
+    ]
+
+
+async def test_total_meter_with_last_reset(call, ha):
+    monday, tuesday = "2026-12-20T13:00:00+00:00", "2026-12-21T13:00:00+00:00"
+    ha.states.append(
+        state("sensor.cost", "432", state_class="total", last_reset=tuesday)
+    )
+    ha.history["sensor.cost"] = [
+        change("480", "2026-12-21T12:00:00+00:00", last_reset=monday),
+        change("0", tuesday, last_reset=tuesday),
+        change("432", "2026-12-22T12:00:00+00:00", last_reset=tuesday),
+    ]
+    result = await query(
+        call,
+        "SELECT SUM(used), COUNT(attributes) FROM history",
+        ["sensor.cost"],
+        "2026-12-21",
+        "2026-12-23",
+    )
+    assert result["rows"] == [[432, 0]]  # and attributes stay NULL, not asked for
+    assert "no_attributes" not in ha.fetched("/api/history")[0]
+
+
+async def test_history_attributes_are_null_unless_requested(call, ha):
+    """Home Assistant answers with {} when it is asked to leave them out."""
+    ha.history["person.max"] = [change("home", "2026-12-23T01:00:00+00:00")]
+    result = await query(call, "SELECT attributes FROM history", ["person.max"])
+    assert result["rows"] == [[None]]
+
+
+async def test_description_explains_counts_and_averages(ha):
+    server = build_server(EntityService("http://ha", "t", ["*"]))
+    async with mcp.Client(server) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    description = tools["query_entities"].description
+    assert "LAG(state)" in description
+    assert "AVG(mean)" in description

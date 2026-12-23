@@ -141,7 +141,8 @@ hourly statistics, and `hourly` never has attributes.
   about 432. So the server works out `used`:
   - `total_increasing`: a drop of more than 10% is a reset, and the new value counts as use.
     A smaller drop is a plain negative difference. This is Home Assistant's own rule.
-  - `total`: the plain difference, which can be negative.
+  - `total`: the plain difference, which can be negative. If `last_reset` changed, the new value
+    counts as use instead, as in Home Assistant's own statistics.
   - Anything else: empty.
 - The reading in force at `start` is loaded, so the first `used` value isn't lost.
 - `unknown` and `unavailable` have an empty `value` and are skipped when working out `used`.
@@ -154,7 +155,11 @@ hourly statistics, and `hourly` never has attributes.
   change the settings back.
 - **One SELECT only:** anything else gets a clear error. Even if a `DELETE` ran, it would only
   touch that call's temporary copy.
-- **Limits (call):** 10 seconds per query (then interrupted), 256 MB of memory and 2 threads.
+- **Own process:** each query runs in a separate process without the tokens. DuckDB's memory
+  limit doesn't cover long strings, lists or query planning, so the process stops itself above
+  1 GB (Linux and macOS only).
+- **Limits (call):** 10 seconds per query (then interrupted), 256 MB for the database, 2 threads,
+  10,000 characters of SQL and 100,000 characters of result.
   At most 31 days of `history` or 366 days of `hourly` per call.
 - **HTTP** requires `Authorization: Bearer <token>`, compared in constant time. It will not
   start without a token. It listens on `127.0.0.1` unless told

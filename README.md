@@ -432,7 +432,7 @@ Then add a custom MCP server in ElevenLabs:
 
 - **Aliases:** give an entity an alias in its Home Assistant settings, such as "Garden", and the agent can find it by that name.
 - **How far back:** every change is available for as long as Home Assistant's recorder keeps it, 10 days by default. Before that there are only hourly statistics, for sensors with a `state_class` and without attributes.
-- **Limits:** 100 result rows, 10 seconds and 256 MB per query; 31 days of full history or 366 days of hourly statistics.
+- **Limits:** 100 result rows and 10 seconds per query, in a separate process of at most 1 GB (on Windows memory isn't limited); 31 days of full history or 366 days of hourly statistics.
 - **Removed attributes:** `access_token` and `entity_picture` are never returned, because they can hold access tokens.
 
 ## Testing
