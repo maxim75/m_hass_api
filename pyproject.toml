@@ -30,6 +30,12 @@ dependencies = [
     "pandas>=3.1.2",
 ]
 
+[project.optional-dependencies]
+mcp = [
+    "mcp>=2.4.1",
+    "duckdb>=2.0.1",
+]
+
 [project.urls]
 Homepage = "https://github.com/maxim75/m-hass-api"
 "Bug Tracker" = "https://github.com/maxim75/m-hass-api/issues"
