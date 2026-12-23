@@ -14,6 +14,8 @@ from m_hass_api.hass_api_client import APIError, HassApiClient
 from m_hass_api.hass_state_monitor import HassStateMonitor
 
 DATA_TYPES = ("str", "numeric", "int", "bool", "datetime")
+HISTORY_ROWS = 5
+TIME_FORMAT = "%Y-%m-%d %H:%M:%S %Z"
 
 
 def on_state_change(state_change):
@@ -85,26 +87,47 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
+def localize(value, tz):
+    """Format a timestamp string in the given timezone; return other values as is."""
+    if tz is None or not isinstance(value, str) or "T" not in value:
+        return value
+    try:
+        timestamp = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    if timestamp.tzinfo is None:
+        return value
+    return timestamp.astimezone(tz).strftime(TIME_FORMAT)
+
+
 def show_entities(client, entity_ids):
-    """Print the current state, attributes and last hour of history."""
+    """Print the current state, attributes and latest history of each entity."""
     states_df = client.get_states().set_index("entity_id")
+    history_df = client.get_state_history(
+        entity_ids, start_time=datetime.now(UTC) - timedelta(hours=1)
+    )
+    if not history_df.empty:
+        history_df = history_df.sort_values(by="last_updated")
+
     for entity_id in entity_ids:
         if entity_id not in states_df.index:
             print(f"{entity_id}: not found")
             continue
         row = states_df.loc[entity_id]
-        print(f"{entity_id}: {row['state']}")
+        print(f"{entity_id}: {localize(row['state'], client.tz)}")
         for name, value in row["attributes"].items():
-            print(f"  {name}: {value}")
+            print(f"  {name}: {localize(value, client.tz)}")
 
-    history_df = client.get_state_history(
-        entity_ids, start_time=datetime.now(UTC) - timedelta(hours=1)
-    )
-    if history_df.empty:
-        print("No history in the last hour")
-    else:
-        columns = ["entity_id", "last_updated", "state"]
-        print(history_df.sort_values(by="last_updated")[columns].head(40))
+        entries = history_df
+        if not history_df.empty:
+            entries = history_df[history_df["entity_id"] == entity_id]
+        if entries.empty:
+            print("  No history in the last hour")
+            continue
+        print(f"  Latest history (up to {HISTORY_ROWS} entries from the last hour):")
+        for entry in entries.tail(HISTORY_ROWS).itertuples():
+            time = entry.last_updated.strftime(TIME_FORMAT)
+            print(f"    {time}  {localize(entry.state, client.tz)}")
 
 
 def main(argv=None) -> None:

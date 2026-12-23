@@ -96,10 +96,59 @@ def test_https_uses_secure_websocket(monkeypatch):
 
 def test_unknown_entity_without_history(capsys):
     """An entity Home Assistant does not know is reported, not a crash."""
-    run_main(["sensor.nope"], history=[])
+    run_main(["sensor.nope", "sun.sun"], history=[])
     out = capsys.readouterr().out
     assert "sensor.nope: not found" in out
-    assert "No history" in out
+    assert "No history in the last hour" in out
+
+
+def test_shows_latest_history_per_entity(capsys):
+    """Each entity gets its newest entries, with full local timestamps."""
+
+    def entries(entity_id, count):
+        return [
+            {
+                "entity_id": entity_id,
+                "state": f"{entity_id}-{minute}",
+                "attributes": {},
+                "last_changed": f"2026-01-01T00:{minute:02}:00+00:00",
+                "last_updated": f"2026-01-01T00:{minute:02}:00+00:00",
+            }
+            for minute in range(count)
+        ]
+
+    run_main(
+        ["sun.sun", "sensor.temp", "--tz", "Australia/Sydney"],
+        history=[entries("sun.sun", 50), entries("sensor.temp", 1)],
+    )
+    out = capsys.readouterr().out
+    assert "2026-01-01 11:49:00 AEDT  sun.sun-49" in out
+    assert "2026-01-01 11:45:00 AEDT  sun.sun-45" in out
+    assert "sun.sun-44" not in out
+    assert "2026-01-01 11:00:00 AEDT  sensor.temp-0" in out
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("2026-01-01T00:00:00+00:00", "2026-01-01 11:00:00 AEDT"),
+        ("2026-01-01T00:00:00", "2026-01-01T00:00:00"),
+        ("above_horizon", "above_horizon"),
+        ("20.5", "20.5"),
+        (59.37, 59.37),
+        (None, None),
+    ],
+)
+def test_localize(value, expected):
+    """Only timestamps that carry a timezone are converted."""
+    assert run.localize(value, ZoneInfo("Australia/Sydney")) == expected
+
+
+def test_localize_without_timezone():
+    """Without --tz values are shown as received."""
+    assert run.localize("2026-01-01T00:00:00+00:00", None) == (
+        "2026-01-01T00:00:00+00:00"
+    )
 
 
 @pytest.mark.parametrize(
