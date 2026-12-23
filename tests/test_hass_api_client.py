@@ -349,3 +349,16 @@ class TestStateHistory:
         mock_get.return_value.json.return_value = []
         client.get_state_history(["a.b"])
         assert mock_get.call_args.kwargs["params"] == {"filter_entity_id": "a.b"}
+
+
+class TestGetStates:
+    """Tests for reading and refreshing states."""
+
+    def test_is_silent_and_refreshes(self, client, capsys):
+        one = [{"entity_id": "sensor.a", "state": "1"}]
+        two = one + [{"entity_id": "sensor.b", "state": "2"}]
+        with patch.object(client, "get_data", side_effect=[one, two]):
+            assert len(client.get_states()) == 1
+            assert len(client.get_states()) == 1
+            assert len(client.get_states(refresh=True)) == 2
+        assert capsys.readouterr().out == ""
