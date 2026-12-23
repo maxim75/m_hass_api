@@ -9,7 +9,7 @@ This package provides a HassApiClient that demonstrates best practices for:
 - Deployment
 """
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 __author__ = "Maksym Kozlenko"
 __email__ = "max@kozlenko.info"
 

@@ -25,25 +25,21 @@ jobs:
       uses: astral-sh/setup-uv@v10.4.2
       with:
         python-version: ${{ matrix.python-version }}
-        activate-environment: true
-        cache-dependency-glob: |
-          requirements.txt
-          setup.py
 
     - name: Install dependencies
-      run: uv pip install -r requirements.txt -e ".[dev]"
+      run: uv sync --locked
 
     - name: Run linting
       run: |
-        flake8 m_hass_api/ tests/ --count --select=E9,F63,F7,F82 --show-source --statistics
-        flake8 m_hass_api/ tests/ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+        uv run flake8 m_hass_api/ tests/ --count --select=E9,F63,F7,F82 --show-source --statistics
+        uv run flake8 m_hass_api/ tests/ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
 
     - name: Run type checking
-      run: mypy m_hass_api/ --ignore-missing-imports || true
+      run: uv run mypy m_hass_api/ --ignore-missing-imports || true
 
     - name: Run tests
       run: |
-        pytest tests/ --cov=m_hass_api --cov-report=xml --cov-report=term-missing
+        uv run pytest tests/ --cov=m_hass_api --cov-report=xml --cov-report=term-missing
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v7
@@ -64,9 +60,6 @@ jobs:
       uses: astral-sh/setup-uv@v10.4.2
       with:
         python-version: '3.11'
-        cache-dependency-glob: |
-          requirements.txt
-          setup.py
 
     - name: Build package
       run: uv build

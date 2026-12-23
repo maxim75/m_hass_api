@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m-hass-api"
+dynamic = ["version"]  # read from m_hass_api/__init__.py
+description = "Python package for Home Assistant API with real-time WebSocket state monitoring"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Maksym Kozlenko", email = "max@kozlenko.info" }]
+keywords = ["home-assistant", "api", "websocket", "rest", "client", "home", "automation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "requests>=2.34.2",
+    "websocket-client>=1.9.2",
+    "python-dotenv>=1.2.4",
+    "pandas>=3.1.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/maxim75/m-hass-api"
+"Bug Tracker" = "https://github.com/maxim75/m-hass-api/issues"
+Documentation = "https://github.com/maxim75/m-hass-api/blob/main/README.md"
+"Source Code" = "https://github.com/maxim75/m-hass-api"
+
+[project.scripts]
+m-hass-api = "m_hass_api.run:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "black>=26.12.0",
+    "flake8>=7.5.0",
+    "mypy>=2.5.0",
+]
+
+[tool.setuptools]
+packages = ["m_hass_api"]
+
+[tool.setuptools.dynamic]
+version = { attr = "m_hass_api.__version__" }

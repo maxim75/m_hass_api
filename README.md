@@ -7,8 +7,8 @@ A Python package for interacting with Home Assistant API, featuring both REST AP
 ```
 m-hass-api/
 ├── README.md
-├── setup.py
-├── requirements.txt
+├── pyproject.toml
+├── uv.lock
 ├── .gitignore
 ├── m_hass_api/
 │   ├── __init__.py
@@ -29,17 +29,8 @@ This project uses [uv](https://docs.astral.sh/uv/getting-started/installation/) 
 git clone <repository-url>
 cd m-hass-api
 
-# Create a virtual environment
-uv venv
-
-# Activate the virtual environment
-# On macOS/Linux:
-source .venv/bin/activate
-# On Windows:
-# .venv\Scripts\activate
-
-# Install the package in development mode
-uv pip install -e .
+# Create .venv and install the package with its development tools
+uv sync
 ```
 
 ### From PyPI (Production)
@@ -362,19 +353,15 @@ monitor = HassStateMonitor(
 ### Running the Sample Script
 
 ```bash
-# Activate your virtual environment first
-source .venv/bin/activate  # On macOS/Linux
-# .venv\Scripts\activate  # On Windows
-
 # Set your Home Assistant details (or put them in a .env file)
 export HA_HOSTNAME=http://homeassistant.local:8123
 export HA_TOKEN=your-long-lived-access-token
 
 # Show sun.sun and watch it for a minute
-m-hass-api  # or: python -m m_hass_api
+uv run m-hass-api  # or: uv run python -m m_hass_api
 
 # Choose entities, their types, the timezone and how long to watch
-m-hass-api sun.sun sensor.temperature=numeric --tz Europe/London --duration 120
+uv run m-hass-api sun.sun sensor.temperature=numeric --tz Europe/London --duration 120
 ```
 
 ## Testing
@@ -382,17 +369,11 @@ m-hass-api sun.sun sensor.temperature=numeric --tz Europe/London --duration 120
 ### Running All Tests
 
 ```bash
-# Activate your virtual environment
-source .venv/bin/activate  # On macOS/Linux
-
-# Install test dependencies
-uv pip install -r requirements.txt
-
 # Run all tests
-pytest tests/
+uv run pytest tests/
 
 # Run with coverage
-pytest tests/ --cov=m_hass_api --cov-report=html
+uv run pytest tests/ --cov=m_hass_api --cov-report=html
 
 # Open coverage report (macOS)
 open htmlcov/index.html
@@ -401,27 +382,27 @@ open htmlcov/index.html
 ### Running Specific Test Files
 
 ```bash
-pytest tests/test_hass_api_client.py
+uv run pytest tests/test_hass_api_client.py
 ```
 
 ### Running Specific Tests
 
 ```bash
 # Run a specific test
-pytest tests/test_sample.py::test_sample_client_initialization
+uv run pytest tests/test_sample.py::test_sample_client_initialization
 
 # Run tests matching a pattern
-pytest tests/ -k "test_get_data"
+uv run pytest tests/ -k "test_get_data"
 ```
 
 ### Viewing Test Output
 
 ```bash
 # Verbose output
-pytest tests/ -v
+uv run pytest tests/ -v
 
 # Show print statements
-pytest tests/ -v -s
+uv run pytest tests/ -v -s
 ```
 
 ## Development
@@ -429,24 +410,26 @@ pytest tests/ -v -s
 ### Project Setup
 
 ```bash
-# Install development dependencies
-uv pip install -r requirements.txt
+# Create .venv and install the package with its development tools
+uv sync
 
-# Install package in editable mode
-uv pip install -e .
+# Add or update dependencies
+uv add <package>          # used by the package
+uv add --dev <package>    # development only
+uv lock --upgrade         # move the lock file to the latest versions
 ```
 
 ### Code Quality
 
 ```bash
 # Format code with black
-black m_hass_api/ tests/
+uv run black m_hass_api/ tests/
 
 # Check code style with flake8
-flake8 m_hass_api/ tests/
+uv run flake8 m_hass_api/ tests/
 
 # Type checking with mypy (optional)
-mypy m_hass_api/
+uv run mypy m_hass_api/
 ```
 
 ## CI/CD with GitHub Actions
@@ -506,7 +489,7 @@ uv build
 uvx twine upload --repository testpypi dist/*
 
 # In a fresh environment, install dependencies from PyPI, then the package from TestPyPI
-uv pip install -r requirements.txt
+uv pip install -r pyproject.toml
 uv pip install --default-index https://test.pypi.org/simple/ --no-deps m-hass-api
 ```
 
@@ -528,17 +511,17 @@ uvx twine upload dist/*
 ### Deployment Checklist
 
 Before deploying, ensure:
-- [ ] Update version number in `setup.py`
+- [ ] Update version number in `m_hass_api/__init__.py`
 - [ ] Update `README.md` with latest changes
-- [ ] All tests pass: `pytest tests/`
-- [ ] Code is formatted: `black m_hass_api/ tests/`
-- [ ] No linting errors: `flake8 m_hass_api/ tests/`
+- [ ] All tests pass: `uv run pytest tests/`
+- [ ] Code is formatted: `uv run black m_hass_api/ tests/`
+- [ ] No linting errors: `uv run flake8 m_hass_api/ tests/`
 - [ ] Changelog is updated (if applicable)
 - [ ] Documentation is complete
 
 ### Version Management
 
-Update the version in `setup.py` following semantic versioning:
+Update the version in `m_hass_api/__init__.py` following semantic versioning:
 - **MAJOR**: Incompatible API changes
 - **MINOR**: Backwards-compatible functionality additions
 - **PATCH**: Backwards-compatible bug fixes
@@ -563,11 +546,10 @@ jobs:
         uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: '3.11'
-          activate-environment: true
       - name: Install dependencies
-        run: uv pip install -r requirements.txt -e .
+        run: uv sync --locked
       - name: Run tests
-        run: pytest tests/ --cov=m_hass_api
+        run: uv run pytest tests/ --cov=m_hass_api
 
   deploy:
     needs: test
@@ -595,13 +577,13 @@ jobs:
 **Import Error:**
 ```bash
 # Make sure you've installed the package
-uv pip install -e .
+uv sync
 ```
 
 **Tests Failing:**
 ```bash
 # Ensure all dependencies are installed
-uv pip install -r requirements.txt
+uv sync
 ```
 
 **Build Failing:**
@@ -617,7 +599,7 @@ uv build
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes
 4. Add tests for new functionality
-5. Ensure all tests pass (`pytest tests/`)
+5. Ensure all tests pass (`uv run pytest tests/`)
 6. Commit your changes (`git commit -m 'Add amazing feature'`)
 7. Push to the branch (`git push origin feature/amazing-feature`)
 8. Open a Pull Request
