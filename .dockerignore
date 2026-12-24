@@ -1,0 +1,7 @@
+# Only what the image needs; this also keeps .env and its tokens out
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!m_hass_api
+**/__pycache__
