@@ -1,0 +1,13 @@
+services:
+  m-hass-api-mcp:
+    build: .
+    environment:
+      HA_HOSTNAME: ${HA_HOSTNAME:?}
+      HA_TOKEN: ${HA_TOKEN:?}
+      HA_MCP_TOKEN: ${HA_MCP_TOKEN:?}
+      HA_MCP_ENTITIES: ${HA_MCP_ENTITIES:-}
+    ports:
+      # This machine only; use "8690:8690" to accept connections from others
+      - "127.0.0.1:8690:8690"
+    init: true
+    restart: unless-stopped

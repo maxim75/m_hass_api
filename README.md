@@ -10,6 +10,9 @@ m-hass-api/
 ├── pyproject.toml
 ├── uv.lock
 ├── .gitignore
+├── .dockerignore
+├── Dockerfile
+├── docker-compose.yml        # MCP server over HTTP
 ├── m_hass_api/
 │   ├── hass_api_client.py     # REST client
 │   ├── hass_state_monitor.py  # Real-time WebSocket monitor
@@ -411,6 +414,18 @@ To connect to a server that already runs over HTTP:
 ```bash
 claude mcp add --transport http home-assistant http://your-server:8000/mcp --header "Authorization: Bearer your-mcp-token"
 ```
+
+### Docker Compose
+
+From a clone of this repository, put `HA_HOSTNAME`, `HA_TOKEN` and `HA_MCP_TOKEN` (and `HA_MCP_ENTITIES`, if you want a limit) in a `.env` file next to `docker-compose.yml`, then build and start the server:
+
+```bash
+docker compose up -d --build
+```
+
+It serves `http://localhost:8690/mcp`, to this machine only. To accept connections from other machines on your network, change the port mapping in `docker-compose.yml` to `"8690:8690"`.
+
+Use Home Assistant's IP address in `HA_HOSTNAME`, because `homeassistant.local` usually doesn't resolve inside a container.
 
 ### ElevenLabs and Other Remote Agents
 
