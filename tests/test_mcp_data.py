@@ -265,3 +265,21 @@ def test_meter_use_with_last_reset(values, resets, expected):
 def test_last_reset_does_not_matter_for_total_increasing():
     """Home Assistant ignores it for this class too."""
     assert meter_use([10, 12], "total_increasing", ["mon", "tue"]) == [None, 2]
+
+
+def test_match_puts_exact_names_first_and_unavailable_last():
+    rows = entity_rows(
+        [
+            state("sensor.outdoor_temperature_old", "unavailable"),
+            state("sensor.outdoor_temperature_2", "20"),
+            state("sensor.gw2000c", "21"),
+            state("sensor.roof", "22", friendly_name="Outdoor Temperature"),
+        ],
+        {"sensor.gw2000c": ["Weather", "outdoor  temperature"]},
+    )
+    assert ids(match_entities(rows, "Outdoor temperature", 20)) == [
+        "sensor.gw2000c",
+        "sensor.roof",
+        "sensor.outdoor_temperature_2",
+        "sensor.outdoor_temperature_old",
+    ]

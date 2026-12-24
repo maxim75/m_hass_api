@@ -180,7 +180,10 @@ def hourly_rows(statistics: Dict[str, List[Dict[str, Any]]]) -> List[Tuple]:
 
 
 def match_entities(rows: List[Tuple], search: str, limit: int) -> List[Tuple]:
-    """Return entities that match every word, or else the ones matching most words."""
+    """Return entities that match every word, or else the ones matching most words.
+
+    An exact name or alias comes first, and entities without a current state last.
+    """
     words = search.lower().split()
     if not words:
         return rows[:limit]
@@ -198,10 +201,14 @@ def match_entities(rows: List[Tuple], search: str, limit: int) -> List[Tuple]:
         text = "\n".join(str(field) for field in fields if field).lower()
         score = sum(word in text for word in words)
         if score:
-            scored.append((score, row))
-    if any(score == len(words) for score, _ in scored):
-        scored = [item for item in scored if item[0] == len(words)]
-    scored.sort(key=lambda item: -item[0])  # stable: keeps the order within a score
+            names = [name, *(aliases or "").split(",")]
+            exact = any(name.lower().split() == words for name in names)
+            alive = row[6] not in ("unavailable", "unknown")
+            scored.append(((score, exact, alive), row))
+    if any(rank[0] == len(words) for rank, _ in scored):
+        scored = [item for item in scored if item[0][0] == len(words)]
+    # Stable, also in reverse: keeps the order within a rank
+    scored.sort(key=lambda item: item[0], reverse=True)
     return [row for _, row in scored[:limit]]
 
 
