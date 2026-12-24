@@ -9,5 +9,26 @@ services:
     ports:
       # This machine only; use "8690:8690" to accept connections from others
       - "127.0.0.1:8690:8690"
+    healthcheck:
+      # Lists the MCP tools; doesn't check the connection to Home Assistant
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, urllib.request
+          urllib.request.urlopen(urllib.request.Request(
+              "http://127.0.0.1:8690/mcp",
+              data=b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
+              headers={
+                  "Authorization": "Bearer " + os.environ["HA_MCP_TOKEN"].strip(),
+                  "Content-Type": "application/json",
+                  "Accept": "application/json, text/event-stream",
+              },
+          ), timeout=5)
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     init: true
     restart: unless-stopped
