@@ -27,7 +27,7 @@ jobs:
         python-version: ${{ matrix.python-version }}
 
     - name: Install dependencies
-      run: uv sync --locked
+      run: uv sync --locked --extra mcp
 
     - name: Run linting
       run: |

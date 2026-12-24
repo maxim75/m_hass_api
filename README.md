@@ -11,11 +11,15 @@ m-hass-api/
 ├── uv.lock
 ├── .gitignore
 ├── m_hass_api/
-│   ├── __init__.py
-│   └── sample.py
+│   ├── hass_api_client.py     # REST client
+│   ├── hass_state_monitor.py  # Real-time WebSocket monitor
+│   ├── hass_websocket.py      # One-off WebSocket requests
+│   ├── run.py                 # m-hass-api command
+│   ├── mcp_server.py          # m-hass-api-mcp command
+│   ├── mcp_tools.py           # The MCP server's two tools
+│   ├── mcp_data.py            # Home Assistant data to table rows
+│   └── mcp_query.py           # SQL in a locked DuckDB
 └── tests/
-    ├── __init__.py
-    └── test_sample.py
 ```
 
 ## Installation
@@ -30,13 +34,16 @@ git clone <repository-url>
 cd m-hass-api
 
 # Create .venv and install the package with its development tools
-uv sync
+uv sync --extra mcp
 ```
 
 ### From PyPI (Production)
 
 ```bash
 uv pip install m-hass-api
+
+# With the MCP server for AI agents
+uv pip install "m-hass-api[mcp]"
 ```
 
 ## Usage
@@ -364,6 +371,70 @@ uv run m-hass-api  # or: uv run python -m m_hass_api
 uv run m-hass-api sun.sun sensor.temperature=numeric --tz Europe/London --duration 120
 ```
 
+## MCP Server for AI Agents
+
+`m-hass-api-mcp` is an [MCP](https://modelcontextprotocol.io) server that lets an AI agent read your Home Assistant: current values, history and attributes. It can answer questions such as:
+
+- "What was the maximum outdoor temperature yesterday, and when?"
+- "How many litres of water were used on Monday?"
+
+It is read-only. The agent gets two tools:
+
+| Tool | What it does |
+|---|---|
+| `find_entities` | Finds entities by name, alias, ID, unit or device class, with their current value |
+| `query_entities` | Loads the history of up to 10 entities and runs one SQL `SELECT` on it, in a temporary [DuckDB](https://duckdb.org) database without file or network access |
+
+> **Everything is readable by default**, including locks and people's locations. Anyone who can talk to an agent connected to this server can ask about it. Keep the agent private, or limit the server with `HA_MCP_ENTITIES`. Some phone apps also create ordinary sensors that hold an address.
+
+### Settings
+
+Set these in the environment or in a `.env` file in the current directory:
+
+| Setting | Meaning |
+|---|---|
+| `HA_HOSTNAME` | Address, e.g. `http://homeassistant.local:8123` |
+| `HA_TOKEN` | Home Assistant long-lived access token |
+| `HA_MCP_TOKEN` | Token that clients must send. Needed for `--http`; choose a long random one |
+| `HA_MCP_ENTITIES` | Optional limit, e.g. `sensor.*,climate.*,person.max`. Not set: all entities |
+
+### Claude Code
+
+Claude Code can start the server itself, over stdio:
+
+```bash
+claude mcp add --env HA_HOSTNAME=http://homeassistant.local:8123 --env HA_TOKEN=your-token --transport stdio home-assistant -- uvx --from "m-hass-api[mcp]" m-hass-api-mcp
+```
+
+To connect to a server that already runs over HTTP:
+
+```bash
+claude mcp add --transport http home-assistant http://your-server:8000/mcp --header "Authorization: Bearer your-mcp-token"
+```
+
+### ElevenLabs and Other Remote Agents
+
+Run the server over Streamable HTTP on a machine that is always on:
+
+```bash
+uvx --from "m-hass-api[mcp]" m-hass-api-mcp --http --port 8000
+```
+
+It listens on `127.0.0.1` only; add `--host 0.0.0.0` to accept connections from other machines on your network. ElevenLabs connects from its own cloud, so put a tunnel or a reverse proxy with HTTPS in front. Never open the port to the internet over plain HTTP, because that would reveal the token.
+
+Then add a custom MCP server in ElevenLabs:
+
+- **Server URL:** `https://your-public-address/mcp`
+- **Transport:** Streamable HTTP
+- **Secret token:** `Bearer your-mcp-token`, including the word `Bearer`, because this is the whole `Authorization` header
+
+### Good to Know
+
+- **Aliases:** give an entity an alias in its Home Assistant settings, such as "Garden", and the agent can find it by that name.
+- **How far back:** every change is available for as long as Home Assistant's recorder keeps it, 10 days by default. Before that there are only hourly statistics, for sensors with a `state_class` and without attributes.
+- **Limits:** 100 result rows and 10 seconds per query, in a separate process of at most 1 GB (on Windows memory isn't limited); 31 days of full history or 366 days of hourly statistics.
+- **Removed attributes:** `access_token` and `entity_picture` are never returned, because they can hold access tokens.
+
 ## Testing
 
 ### Running All Tests
@@ -411,7 +482,7 @@ uv run pytest tests/ -v -s
 
 ```bash
 # Create .venv and install the package with its development tools
-uv sync
+uv sync --extra mcp
 
 # Add or update dependencies
 uv add <package>          # used by the package
@@ -547,7 +618,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install dependencies
-        run: uv sync --locked
+        run: uv sync --locked --extra mcp
       - name: Run tests
         run: uv run pytest tests/ --cov=m_hass_api
 

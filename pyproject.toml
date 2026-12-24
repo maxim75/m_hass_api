@@ -30,6 +30,12 @@ dependencies = [
     "pandas>=3.1.2",
 ]
 
+[project.optional-dependencies]
+mcp = [
+    "mcp>=2.4.1",
+    "duckdb>=2.0.1",
+]
+
 [project.urls]
 Homepage = "https://github.com/maxim75/m-hass-api"
 "Bug Tracker" = "https://github.com/maxim75/m-hass-api/issues"
@@ -38,6 +44,7 @@ Documentation = "https://github.com/maxim75/m-hass-api/blob/main/README.md"
 
 [project.scripts]
 m-hass-api = "m_hass_api.run:main"
+m-hass-api-mcp = "m_hass_api.mcp_server:main"
 
 [dependency-groups]
 dev = [

@@ -113,12 +113,10 @@ class HassApiClient:
                 f"Failed to fetch data from {url}: {str(e)}", status_code
             ) from e
 
-    def get_states(self) -> pd.DataFrame:
-        if self.states_df is None:
-            states = self.get_data(f"/api/states")
-            states_df = pd.DataFrame(states)
-            print(f"Requests approach: {len(states)} entities")
-            self.states_df = states_df
+    def get_states(self, refresh: bool = False) -> pd.DataFrame:
+        """Return all entity states, reusing earlier ones unless refresh is set."""
+        if refresh or self.states_df is None:
+            self.states_df = pd.DataFrame(self.get_data("/api/states"))
         return self.states_df
 
     def get_state_as_string(self, entity_id) -> str:

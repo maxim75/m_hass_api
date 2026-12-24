@@ -26,7 +26,7 @@ jobs:
       id: audit
       continue-on-error: true
       run: |
-        uv pip compile -q pyproject.toml --python-version 3.11 --resolution lowest-direct -o audit.txt
+        uv pip compile -q pyproject.toml --extra mcp --python-version 3.11 --resolution lowest-direct -o audit.txt
         uvx pip-audit -r audit.txt --no-deps --disable-pip --desc off -f markdown -o report.md
 
     - name: Open or update issue
